@@ -66,21 +66,22 @@
     function addDays(d) { return new Date(Date.now() + d * 86400000).toISOString().split('T')[0]; }
 
     var DEFAULT_DB = {
-      settings: { gym_name: 'D FIT ZONE', phone: '8171124386', default_fee: 1500 },
+      settings: { gym_name: 'D FIT ZONE', phone: '8171124386' },
       members: [
-        { id: 1, code: 'GYM-1001', name: 'Rohan Kumar', phone: '9876543210', pin: '1234', emergency: '', plan: 'Monthly Plan', start: addDays(-25), expiry: addDays(5), fee: 1500, payStatus: 'PAID', status: 'active' },
-        { id: 2, code: 'GYM-1002', name: 'Amit Verma', phone: '9811223344', pin: '4321', emergency: '', plan: 'Quarterly Plan', start: addDays(-60), expiry: addDays(30), fee: 4000, payStatus: 'PENDING', status: 'active' }
+        { id: 1, code: 'GYM-1001', name: 'Rohan Kumar', phone: '9876543210', pin: '1234', emergency: '', plan: 'Monthly Plan', start: addDays(-25), expiry: addDays(5), fee: 1200, paid: 1200, payStatus: 'PAID', status: 'active' },
+        { id: 2, code: 'GYM-1002', name: 'Amit Verma', phone: '9811223344', pin: '4321', emergency: '', plan: 'Quarterly Plan', start: addDays(-60), expiry: addDays(30), fee: 3000, paid: 1500, payStatus: 'PARTIAL', status: 'active' }
       ],
       attendance: [
         { id: 1, memberId: 2, code: 'GYM-1002', name: 'Amit Verma', date: today, time: '06:45 AM', type: 'QR' }
       ],
       payments: [
-        { id: 1, memberName: 'Rohan Kumar', amount: 1500, method: 'UPI', status: 'PAID', date: addDays(-25) }
+        { id: 1, memberName: 'Rohan Kumar', amount: 1200, method: 'UPI', status: 'PAID', date: addDays(-25) },
+        { id: 2, memberName: 'Amit Verma', amount: 1500, method: 'Cash', status: 'PARTIAL', date: addDays(-10) }
       ]
     };
 
-    var DB = JSON.parse(localStorage.getItem('smartgym_v1') || 'null') || DEFAULT_DB;
-    function saveDB() { localStorage.setItem('smartgym_v1', JSON.stringify(DB)); }
+    var DB = JSON.parse(localStorage.getItem('smartgym_v2') || 'null') || DEFAULT_DB;
+    function saveDB() { localStorage.setItem('smartgym_v2', JSON.stringify(DB)); }
 
     var currentTab = 'dashboard';
     var selectedMemberId = null;
@@ -132,7 +133,7 @@
       if (currentTab === 'dashboard') {
         var active = DB.members.filter(function(m){ return m.status === 'active'; });
         var expiring = active.filter(function(m){ return m.expiry <= addDays(7); });
-        var pendingSum = DB.members.filter(function(m){ return m.payStatus !== 'PAID'; }).reduce(function(a,b){ return a + Number(b.fee); }, 0);
+        var pendingSum = DB.members.reduce(function(a,b){ return a + Math.max(0, Number(b.fee) - Number(b.paid || 0)); }, 0);
         var collectedSum = DB.payments.reduce(function(a,b){ return a + Number(b.amount); }, 0);
         var todayAtt = DB.attendance.filter(function(a){ return a.date === today; });
 
@@ -165,24 +166,29 @@
           '<input id="m-phone" required type="tel" placeholder="Mobile Number *" class="px-3 py-2.5 rounded-xl bg-black border border-[#22222B]" />' +
           '<input id="m-pin" required maxlength="4" value="1234" placeholder="4-Digit Check-In PIN *" class="px-3 py-2.5 rounded-xl bg-black border border-[#22222B]" />' +
           '<input id="m-emerg" placeholder="Emergency Contact (Optional)" class="px-3 py-2.5 rounded-xl bg-black border border-[#22222B]" />' +
-          '<select id="m-plan" class="px-3 py-2.5 rounded-xl bg-black border border-[#22222B]"><option value="Monthly Plan|1|1500">Monthly Plan - ₹1500</option><option value="Quarterly Plan|3|4000">Quarterly Plan - ₹4000</option><option value="Annual Plan|12|14000">Annual Plan - ₹14000</option></select>' +
-          '<select id="m-pay" class="px-3 py-2.5 rounded-xl bg-black border border-[#22222B]"><option value="PAID">PAID</option><option value="PENDING">PENDING</option><option value="PARTIAL">PARTIAL</option></select>' +
+          '<select id="m-plan" class="px-3 py-2.5 rounded-xl bg-black border border-[#22222B]"><option value="Monthly Plan|1">Monthly Plan (1 Month)</option><option value="Quarterly Plan|3">Quarterly Plan (3 Months)</option><option value="Half-Yearly Plan|6">Half-Yearly Plan (6 Months)</option><option value="Annual Plan|12">Annual Plan (12 Months)</option></select>' +
+          '<select id="m-meth" class="px-3 py-2.5 rounded-xl bg-black border border-[#22222B]"><option>UPI</option><option>Cash</option><option>Bank Transfer</option></select>' +
+          '<input id="m-fee" required type="number" placeholder="Total Fee (₹) * (Apne hisab se bharein)" class="px-3 py-2.5 rounded-xl bg-black border border-[#22222B]" />' +
+          '<input id="m-paid" required type="number" placeholder="Customer Ne Kitne Diye (₹) *" class="px-3 py-2.5 rounded-xl bg-black border border-[#22222B]" />' +
           '<button type="submit" class="sm:col-span-2 py-3 rounded-xl bg-[#FF5A1F] font-bold text-xs uppercase">+ Save New Member</button>' +
           '</form>' +
           '<div class="space-y-2.5">' + DB.members.map(function(m) {
+            var due = Math.max(0, Number(m.fee) - Number(m.paid || 0));
             return '<div onclick="selectedMemberId='+m.id+';currentTab=\'profile\';renderTab()" class="cursor-pointer p-4 rounded-2xl bg-[#111116] border border-[#22222B] flex justify-between items-center">' +
-              '<div><p class="font-bold text-sm">'+m.name+' <span class="text-xs text-slate-400">('+m.code+')</span></p><p class="text-xs text-slate-400">'+m.phone+' • '+m.plan+' • Exp: '+m.expiry+'</p></div>' +
+              '<div><p class="font-bold text-sm">'+m.name+' <span class="text-xs text-slate-400">('+m.code+')</span></p><p class="text-xs text-slate-400">'+m.phone+' • '+m.plan+' • Fee: ₹'+m.fee+' | Paid: ₹'+(m.paid||0)+(due>0?' | Due: ₹'+due:'')+'</p></div>' +
               '<span class="px-2.5 py-1 rounded-full text-[10px] font-bold '+(m.payStatus==='PAID'?'bg-emerald-600':'bg-amber-600')+'">'+m.payStatus+'</span></div>';
           }).join('') + '</div>';
       }
 
       else if (currentTab === 'profile') {
         var m = DB.members.find(function(x){ return x.id === selectedMemberId; });
+        var due = Math.max(0, Number(m.fee) - Number(m.paid || 0));
         box.innerHTML = '<button onclick="switchTab(\'members\')" class="text-xs text-slate-400 mb-4">← Back to Members</button>' +
           '<div class="p-6 rounded-2xl bg-[#111116] border border-[#22222B] space-y-3">' +
           '<span class="text-xs font-bold text-[#FF5A1F]">'+m.code+' • PIN: '+m.pin+'</span>' +
           '<h1 class="text-2xl font-extrabold">'+m.name+'</h1>' +
-          '<p class="text-xs text-slate-400">Phone: '+m.phone+' • Plan: '+m.plan+' • Fee: ₹'+m.fee+' • Expiry: '+m.expiry+'</p>' +
+          '<p class="text-xs text-slate-400">Phone: '+m.phone+' • Plan: '+m.plan+' • Expiry: '+m.expiry+'</p>' +
+          '<p class="text-sm font-bold">Total Fee: ₹'+m.fee+' | Paid: <span class="text-emerald-400">₹'+(m.paid||0)+'</span> | Pending: <span class="text-amber-400">₹'+due+'</span></p>' +
           '<div class="flex gap-2 pt-2">' +
           '<button onclick="mRenew('+m.id+')" class="px-4 py-2 rounded-xl bg-[#FF5A1F] text-xs font-bold">Renew +1 Month</button>' +
           '<button onclick="if(confirm(\'Delete member?\')){DB.members=DB.members.filter(function(x){return x.id!=='+m.id+'});saveDB();switchTab(\'members\')}" class="px-4 py-2 rounded-xl bg-rose-600 text-xs font-bold">Delete</button>' +
@@ -205,8 +211,8 @@
       else if (currentTab === 'fees') {
         box.innerHTML = '<h1 class="text-2xl font-extrabold mb-4">Fee Collection</h1>' +
           '<form onsubmit="addPayment(event)" class="p-4 rounded-2xl bg-[#111116] border border-[#22222B] grid grid-cols-1 sm:grid-cols-4 gap-3 mb-5 text-sm">' +
-          '<select id="f-mem" class="px-3 py-2.5 rounded-xl bg-black border border-[#22222B]">'+DB.members.map(function(m){return '<option value="'+m.id+'">'+m.name+'</option>';}).join('')+'</select>' +
-          '<input id="f-amt" type="number" required placeholder="Amount (₹)" class="px-3 py-2.5 rounded-xl bg-black border border-[#22222B]" />' +
+          '<select id="f-mem" class="px-3 py-2.5 rounded-xl bg-black border border-[#22222B]">'+DB.members.map(function(m){var due=Math.max(0,Number(m.fee)-Number(m.paid||0));return '<option value="'+m.id+'">'+m.name+' (Due: ₹'+due+')</option>';}).join('')+'</select>' +
+          '<input id="f-amt" type="number" required placeholder="Customer Ne Kitne Diye (₹)" class="px-3 py-2.5 rounded-xl bg-black border border-[#22222B]" />' +
           '<select id="f-meth" class="px-3 py-2.5 rounded-xl bg-black border border-[#22222B]"><option>UPI</option><option>Cash</option><option>Bank Transfer</option></select>' +
           '<button type="submit" class="px-4 py-2.5 rounded-xl bg-[#FF5A1F] font-bold text-xs uppercase">Record Fee</button></form>' +
           '<div class="space-y-2">' + DB.payments.map(function(p){ return '<div class="p-4 rounded-xl bg-[#111116] border border-[#22222B] flex justify-between text-xs"><span><b>'+p.memberName+'</b> • '+p.date+' ('+p.method+')</span><span class="text-emerald-400 font-bold">₹'+p.amount+'</span></div>'; }).join('') + '</div>';
@@ -234,19 +240,29 @@
       var el = document.getElementById('qr-box');
       if (!el || typeof QRCode === 'undefined') return;
       el.innerHTML = '';
-      new QRCode(el, { text: 'https://smartgym.app/checkin?token=' + Math.random().toString(36).slice(2), width: 170, height: 170 });
+      var qrUrl = window.location.origin + window.location.pathname + '?checkin=1&token=' + Math.random().toString(36).slice(2);
+      new QRCode(el, { text: qrUrl, width: 170, height: 170 });
     }
 
     function addMember(e) {
       e.preventDefault();
       var pParts = document.getElementById('m-plan').value.split('|');
+      var fee = Number(document.getElementById('m-fee').value) || 0;
+      var paid = Number(document.getElementById('m-paid').value) || 0;
+      var payStatus = paid >= fee ? 'PAID' : (paid > 0 ? 'PARTIAL' : 'PENDING');
+      var name = document.getElementById('m-name').value;
+
       DB.members.unshift({
         id: Date.now(), code: 'GYM-' + Math.floor(1000 + Math.random() * 9000),
-        name: document.getElementById('m-name').value, phone: document.getElementById('m-phone').value,
+        name: name, phone: document.getElementById('m-phone').value,
         pin: document.getElementById('m-pin').value || '1234', emergency: document.getElementById('m-emerg').value,
         plan: pParts[0], start: today, expiry: addDays(Number(pParts[1]) * 30),
-        fee: Number(pParts[2]), payStatus: document.getElementById('m-pay').value, status: 'active'
+        fee: fee, paid: paid, payStatus: payStatus, status: 'active'
       });
+
+      if (paid > 0) {
+        DB.payments.unshift({ id: Date.now() + 1, memberName: name, amount: paid, method: document.getElementById('m-meth').value, status: payStatus, date: today });
+      }
       saveDB();
       renderTab();
     }
@@ -262,7 +278,8 @@
       var id = Number(document.getElementById('f-mem').value);
       var amt = Number(document.getElementById('f-amt').value);
       var m = DB.members.find(function(x){ return x.id === id; });
-      m.payStatus = amt >= m.fee ? 'PAID' : 'PARTIAL';
+      m.paid = Number(m.paid || 0) + amt;
+      m.payStatus = m.paid >= m.fee ? 'PAID' : 'PARTIAL';
       DB.payments.unshift({ id: Date.now(), memberName: m.name, amount: amt, method: document.getElementById('f-meth').value, status: m.payStatus, date: today });
       saveDB(); renderTab();
     }
@@ -283,6 +300,10 @@
       saveDB();
       msg.className = 'mt-4 p-4 rounded-xl bg-emerald-950 text-emerald-300 text-xs font-bold';
       msg.textContent = 'Welcome ' + m.name + '! Check-in Successful.';
+    }
+
+    if (window.location.search.indexOf('checkin=1') !== -1) {
+      openCheckinSim();
     }
   </script>
 </body>
