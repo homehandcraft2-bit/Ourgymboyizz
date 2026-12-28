@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SMART GYM MANAGEMENT SYSTEM | Preview</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    body { background-color: #070709; color: #f8fafc; font-family: 'Plus Jakarta Sans', sans-serif; }
+  </style>
+</head>
+<body class="min-h-screen antialiased pb-20 md:pb-0">
+
+  <!-- LOGIN SCREEN -->
+  <div id="login-screen" class="min-h-screen flex items-center justify-center px-4">
+    <div class="w-full max-w-md p-8 rounded-3xl bg-[#111116] border border-[#22222B] shadow-2xl">
+      <div class="w-12 h-12 rounded-2xl bg-[#FF5A1F] text-black font-extrabold text-2xl flex items-center justify-center mx-auto mb-4">G</div>
+      <h1 class="text-2xl font-extrabold text-center text-white">SMART GYM ADMIN</h1>
+      <p class="text-xs text-slate-400 text-center mt-1 mb-6">Interactive Mobile-First Preview • Owner: ANSHUL</p>
+      <div class="space-y-3">
+        <input id="l-user" value="ANSHUL" readonly class="w-full px-4 py-3 rounded-xl bg-black border border-[#22222B] text-white text-sm font-semibold" />
+        <button onclick="enterApp()" class="w-full py-3.5 rounded-xl bg-[#FF5A1F] hover:bg-[#E04810] text-white font-bold text-sm uppercase tracking-wider">
+          Open Admin Dashboard (Preview)
+        </button>
+        <button onclick="openCheckinSim()" class="w-full py-3 rounded-xl bg-zinc-900 border border-[#22222B] text-slate-300 text-xs font-bold uppercase">
+          Preview Member QR Check-In Page
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MAIN APP SHELL -->
+  <div id="app-shell" class="hidden min-h-screen flex flex-col md:flex-row">
+    <!-- Desktop Sidebar -->
+    <aside class="hidden md:flex w-64 flex-col bg-[#111116] border-r border-[#22222B] p-5 justify-between">
+      <div>
+        <h2 id="side-gym-name" class="text-xl font-extrabold text-[#FF5A1F] mb-6">D FIT ZONE</h2>
+        <nav id="desktop-nav" class="space-y-1.5"></nav>
+      </div>
+      <button onclick="logout()" class="px-4 py-3 rounded-xl text-rose-400 hover:bg-rose-950/30 text-sm font-semibold text-left">Logout</button>
+    </aside>
+
+    <!-- Main Area -->
+    <main id="main-content" class="flex-1 p-4 sm:p-8 max-w-6xl w-full mx-auto"></main>
+
+    <!-- Mobile Bottom Nav -->
+    <nav id="mobile-nav" class="md:hidden fixed bottom-0 inset-x-0 z-40 bg-[#111116] border-t border-[#22222B] grid grid-cols-6 py-2"></nav>
+  </div>
+
+  <!-- MEMBER QR CHECK-IN SIMULATOR MODAL -->
+  <div id="checkin-screen" class="hidden min-h-screen flex items-center justify-center px-4 bg-[#070709]">
+    <div class="w-full max-w-md p-7 rounded-3xl bg-[#111116] border border-[#22222B]">
+      <button onclick="closeCheckinSim()" class="text-xs text-slate-400 mb-4">← Back</button>
+      <div class="w-12 h-12 rounded-2xl bg-[#FF5A1F]/20 text-[#FF5A1F] flex items-center justify-center mx-auto mb-3 font-bold">QR</div>
+      <h1 class="text-2xl font-extrabold text-center text-white">Member Check-In</h1>
+      <p class="text-xs text-slate-400 text-center mb-5">Demo Member: <b>9876543210</b> | PIN: <b>1234</b></p>
+      <form onsubmit="handleMemberCheckin(event)" class="space-y-3">
+        <input id="c-phone" required placeholder="Registered Mobile Number" value="9876543210" class="w-full px-4 py-3 rounded-xl bg-black border border-[#22222B] text-sm" />
+        <input id="c-pin" required maxlength="4" type="password" placeholder="4-Digit Personal PIN" value="1234" class="w-full px-4 py-3 rounded-xl bg-black border border-[#22222B] text-sm" />
+        <button type="submit" class="w-full py-3.5 rounded-xl bg-[#FF5A1F] text-white font-bold text-sm uppercase">Verify & Check In</button>
+      </form>
+      <div id="checkin-msg" class="hidden mt-4 p-4 rounded-xl text-center text-xs font-bold"></div>
+    </div>
+  </div>
+
+  <script>
+    const today = new Date().toISOString().split('T')[0];
+    const addDays = (d) => new Date(Date.now() + d * 86400000).toISOString().split('T')[0];
+
+    const DB = {
+      settings: { gym_name: 'D FIT ZONE', phone: '8171124386', default_fee: 1500 },
+      plans: [
+        { id: 1, name: 'Monthly Plan', months: 1, price: 1500 },
+        { id: 2, name: 'Quarterly Plan', months: 3, price: 4000 },
+        { id: 3, name: 'Annual Plan', months: 12, price: 14000 }
+      ],
+      members: [
+        { id: 1, code: 'GYM-1001', name: 'Rohan Kumar', phone: '9876543210', pin: '1234', plan: 'Monthly Plan', start: addDays(-25), expiry: addDays(5), fee: 1500, payStatus: 'PAID', status: 'active' },
+        { id: 2, code: 'GYM-1002', name: 'Amit Verma', phone: '9811223344', pin: '4321', plan: 'Quarterly Plan', start: addDays(-60), expiry: addDays(30), fee: 4000, payStatus: 'PENDING', status: 'active' },
+        { id: 3, code: 'GYM-1003', name: 'Priya Singh', phone: '9988776655', pin: '1111', plan: 'Monthly Plan', start: addDays(-40), expiry: addDays(-10), fee: 1500, payStatus: 'PARTIAL', status: 'inactive' }
+      ],
+      attendance: [
+        { id: 1, memberId: 2, code: 'GYM-1002', name: 'Amit Verma', date: today, time: '06:45 AM', type: 'QR' }
+      ],
+      payments: [
+        { id: 1, memberName: 'Rohan Kumar', amount: 1500, method: 'UPI', status: 'PAID', date: addDays(-25) },
+        { id: 2, memberName: 'Priya Singh', amount: 800, method: 'Cash', status: 'PARTIAL', date: addDays(-15) }
+      ]
+    };
+
+    let currentTab = 'dashboard';
+    let selectedMemberId = null;
+
+    function enterApp() {
+      document.getElementById('login-screen').classList.add('hidden');
+      document.getElementById('app-shell').classList.remove('hidden');
+      renderNav();
+      renderTab();
+    }
+    function logout() {
+      document.getElementById('app-shell').classList.add('hidden');
+      document.getElementById('login-screen').classList.remove('hidden');
+    }
+    function openCheckinSim() {
+      document.getElementById('login-screen').classList.add('hidden');
+      document.getElementById('app-shell').classList.add('hidden');
+      document.getElementById('checkin-screen').classList.remove('hidden');
+      document.getElementById('checkin-msg').classList.add('hidden');
+    }
+    function closeCheckinSim() {
+      document.getElementById('checkin-screen').classList.add('hidden');
+      enterApp();
+    }
+
+    function renderNav() {
+      const items = [
+        ['dashboard', 'Home'], ['members', 'Members'], ['attendance', 'QR/Attend'],
+        ['fees', 'Fees'], ['reports', 'Reports'], ['settings', 'Settings']
+      ];
+      document.getElementById('desktop-nav').innerHTML = items.map(([id, l]) =>
+        `<button onclick="currentTab='${id}';renderNav();renderTab()" class="w-full text-left px-4 py-3 rounded-xl text-sm font-semibold ${currentTab===id?'bg-[#FF5A1F] text-white':'text-slate-300 hover:bg-white/5'}">${l}</button>`
+      ).join('');
+      document.getElementById('mobile-nav').innerHTML = items.map(([id, l]) =>
+        `<button onclick="currentTab='${id}';renderNav();renderTab()" class="flex flex-col items-center justify-center text-[11px] font-bold ${currentTab===id?'text-[#FF5A1F]':'text-slate-400'}">${l}</button>`
+      ).join('');
+    }
+
+    function renderTab() {
+      const box = document.getElementById('main-content');
+      document.getElementById('side-gym-name').textContent = DB.settings.gym_name;
+
+      if (currentTab === 'dashboard') {
+        const active = DB.members.filter(m => m.status === 'active');
+        const expiring = active.filter(m => m.expiry <= addDays(7));
+        const pendingSum = DB.members.filter(m => m.payStatus !== 'PAID').reduce((a, b) => a + b.fee, 0);
+        const collectedSum = DB.payments.reduce((a, b) => a + b.amount, 0);
+        const todayAtt = DB.attendance.filter(a => a.date === today);
+
+        box.innerHTML = `
+          <h1 class="text-2xl font-extrabold mb-5">Dashboard Overview</h1>
+          <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-6">
+            ${[
+              ['Total Members', DB.members.length, 'text-white'],
+              ['Active Members', active.length, 'text-emerald-400'],
+              ['Inactive Members', DB.members.length - active.length, 'text-rose-400'],
+              ["Today's Attendance", todayAtt.length, 'text-[#FF5A1F]'],
+              ['Fees Collected', '₹' + collectedSum, 'text-emerald-400'],
+              ['Pending Fees', '₹' + pendingSum, 'text-amber-400'],
+              ['Expiring (7 Days)', expiring.length, 'text-rose-400']
+            ].map(([k, v, c]) => `<div class="p-4 rounded-2xl bg-[#111116] border border-[#22222B]"><p class="text-xs text-slate-400">${k}</p><p class="text-2xl font-extrabold mt-1 ${c}">${v}</p></div>`).join('')}
+          </div>
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-6">
+            <button onclick="currentTab='members';renderNav();renderTab()" class="p-3.5 rounded-xl bg-[#FF5A1F] font-bold text-xs">+ Add Member</button>
+            <button onclick="currentTab='attendance';renderNav();renderTab()" class="p-3.5 rounded-xl bg-[#111116] border border-[#22222B] font-bold text-xs">QR Attendance</button>
+            <button onclick="currentTab='fees';renderNav();renderTab()" class="p-3.5 rounded-xl bg-[#111116] border border-[#22222B] font-bold text-xs">Collect Fee</button>
+            <button onclick="openCheckinSim()" class="p-3.5 rounded-xl bg-emerald-600 font-bold text-xs">Test Member Scan</button>
+          </div>
+          ${expiring.length ? `<div class="p-5 rounded-2xl bg-[#111116] border border-amber-600/40"><h2 class="font-bold text-amber-400 text-sm mb-2">Expiring Within 7 Days</h2>${expiring.map(m => `<div class="p-2.5 rounded-xl bg-black/50 text-xs flex justify-between mt-2"><span><b>${m.name}</b> (${m.phone})</span><span class="text-amber-400">Exp: ${m.expiry}</span></div>`).join('')}</div>` : ''}
+        `;
+      }
+
+      else if (currentTab === 'members') {
+        box.innerHTML = `
+          <div class="flex justify-between items-center mb-4"><h1 class="text-2xl font-extrabold">Members (${DB.members.length})</h1></div>
+          <form onsubmit="addMember(event)" class="p-4 rounded-2xl bg-[#111116] border border-[#22222B] grid grid-cols-1 sm:grid-cols-3 gap-3 mb-5 text-sm">
+            <input id="m-name" required placeholder="Full Name *" class="px-3 py-2.5 rounded-xl bg-black border border-[#22222B]" />
+            <input id="m-phone" required placeholder="Mobile Number *" class="px-3 py-2.5 rounded-xl bg-black border border-[#22222B]" />
+            <button type="submit" class="px-4 py-2.5 rounded-xl bg-[#FF5A1F] font-bold text-xs uppercase">+ Add Member</button>
+          </form>
+          <div class="space-y-2.5">${DB.members.map(m => `
+            <div onclick="selectedMemberId=${m.id};currentTab='profile';renderTab()" class="cursor-pointer p-4 rounded-2xl bg-[#111116] border border-[#22222B] flex justify-between items-center">
+              <div><p class="font-bold text-sm">${m.name} <span class="text-xs text-slate-400">(${m.code})</span></p><p class="text-xs text-slate-400">${m.phone} • Exp: ${m.expiry}</p></div>
+              <div class="flex gap-2 items-center">
+                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${m.status==='active'?'bg-emerald-950 text-emerald-400':'bg-rose-950 text-rose-400'}">${m.status.toUpperCase()}</span>
+                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${m.payStatus==='PAID'?'bg-emerald-600':'bg-amber-600'}">${m.payStatus}</span>
+              </div>
+            </div>`).join('')}</div>`;
+      }
+
+      else if (currentTab === 'profile') {
+        const m = DB.members.find(x => x.id === selectedMemberId);
+        box.innerHTML = `
+          <button onclick="currentTab='members';renderTab()" class="text-xs text-slate-400 mb-4">← Back to Members</button>
+          <div class="p-6 rounded-2xl bg-[#111116] border border-[#22222B] space-y-3">
+            <span class="text-xs font-bold text-[#FF5A1F]">${m.code} • Check-In PIN: ${m.pin}</span>
+            <h1 class="text-2xl font-extrabold">${m.name}</h1>
+            <p class="text-xs text-slate-400">Phone: ${m.phone} • Plan: ${m.plan} • Expiry: ${m.expiry}</p>
+            <button onclick="mRenew(${m.id})" class="px-4 py-2 rounded-xl bg-[#FF5A1F] text-xs font-bold">Renew +1 Month</button>
+            <button onclick="if(confirm('Delete member?')){DB.members=DB.members.filter(x=>x.id!==${m.id});currentTab='members';renderTab()}" class="px-4 py-2 rounded-xl bg-rose-600 text-xs font-bold">Delete</button>
+          </div>`;
+      }
+
+      else if (currentTab === 'attendance') {
+        box.innerHTML = `
+          <h1 class="text-2xl font-extrabold mb-5">QR Code Attendance</h1>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
+            <div class="p-6 rounded-2xl bg-[#111116] border border-[#22222B] text-center space-y-4">
+              <p class="text-xs font-bold text-[#FF5A1F] uppercase">Dynamic Gym QR Code</p>
+              <div id="qr-box" class="bg-white p-3 rounded-xl inline-block"></div>
+              <div class="flex justify-center gap-2">
+                <button onclick="drawQR()" class="px-4 py-2 rounded-xl bg-[#FF5A1F] text-xs font-bold">Refresh QR</button>
+                <button onclick="openCheckinSim()" class="px-4 py-2 rounded-xl bg-emerald-600 text-xs font-bold">Simulate Member Scan</button>
+              </div>
+            </div>
+            <div class="p-6 rounded-2xl bg-[#111116] border border-[#22222B] space-y-3">
+              <h2 class="font-bold text-sm">Today's Check-Ins (${DB.attendance.length})</h2>
+              ${DB.attendance.map(a => `<div class="p-3 rounded-xl bg-black/50 flex justify-between text-xs"><span><b>${a.name}</b> (${a.code})</span><span class="text-[#FF5A1F]">${a.time} • ${a.type}</span></div>`).join('')}
+            </div>
+          </div>`;
+        setTimeout(drawQR, 50);
+      }
+
+      else if (currentTab === 'fees') {
+        box.innerHTML = `
+          <h1 class="text-2xl font-extrabold mb-5">Fee Collection</h1>
+          <form onsubmit="addPayment(event)" class="p-4 rounded-2xl bg-[#111116] border border-[#22222B] grid grid-cols-1 sm:grid-cols-4 gap-3 mb-5 text-sm">
+            <select id="f-mem" class="px-3 py-2.5 rounded-xl bg-black border border-[#22222B]">${DB.members.map(m => `<option value="${m.id}">${m.name}</option>`).join('')}</select>
+            <input id="f-amt" type="number" required placeholder="Amount (₹)" class="px-3 py-2.5 rounded-xl bg-black border border-[#22222B]" />
+            <select id="f-meth" class="px-3 py-2.5 rounded-xl bg-black border border-[#22222B]"><option>UPI</option><option>Cash</option><option>Bank Transfer</option></select>
+            <button type="submit" class="px-4 py-2.5 rounded-xl bg-[#FF5A1F] font-bold text-xs uppercase">Record Fee</button>
+          </form>
+          <div class="space-y-2">${DB.payments.map(p => `<div class="p-4 rounded-xl bg-[#111116] border border-[#22222B] flex justify-between text-xs"><span><b>${p.memberName}</b> • ${p.date} (${p.method})</span><span class="text-emerald-400 font-bold">₹${p.amount} • ${p.status}</span></div>`).join('')}</div>`;
+      }
+
+      else if (currentTab === 'reports') {
+        const rev = DB.payments.reduce((a, b) => a + b.amount, 0);
+        box.innerHTML = `
+          <h1 class="text-2xl font-extrabold mb-5">Reports & Analytics</h1>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
+            <div class="p-5 rounded-2xl bg-[#111116] border border-[#22222B]"><p class="text-xs text-slate-400">Monthly Revenue</p><p class="text-3xl font-extrabold text-emerald-400">₹${rev}</p></div>
+            <div class="p-5 rounded-2xl bg-[#111116] border border-[#22222B]"><p class="text-xs text-slate-400">Active Members</p><p class="text-3xl font-extrabold text-[#FF5A1F]">${DB.members.filter(m=>m.status==='active').length}</p></div>
+            <div class="p-5 rounded-2xl bg-[#111116] border border-[#22222B]"><p class="text-xs text-slate-400">Expired / Inactive</p><p class="text-3xl font-extrabold text-rose-400">${DB.members.filter(m=>m.status!=='active').length}</p></div>
+          </div>
+          <div class="p-5 rounded-2xl bg-[#111116] border border-[#22222B]">
+            <p class="text-xs font-bold text-slate-400 mb-3">Revenue Trend (Last 3 Months)</p>
+            <div class="flex items-end gap-4 h-32">
+              <div class="flex-1 bg-[#FF5A1F]/40 rounded-t-xl h-16 flex items-end justify-center pb-2 text-xs">Oct</div>
+              <div class="flex-1 bg-[#FF5A1F]/70 rounded-t-xl h-24 flex items-end justify-center pb-2 text-xs">Nov</div>
+              <div class="flex-1 bg-[#FF5A1F] rounded-t-xl h-32 flex items-end justify-center pb-2 text-xs font-bold">Dec</div>
+            </div>
+          </div>`;
+      }
+
+      else if (currentTab === 'settings') {
+        box.innerHTML = `
+          <h1 class="text-2xl font-extrabold mb-5">Gym Settings</h1>
+          <div class="max-w-md p-6 rounded-2xl bg-[#111116] border border-[#22222B] space-y-3 text-sm">
+            <input id="s-name" value="${DB.settings.gym_name}" class="w-full px-3.5 py-2.5 rounded-xl bg-black border border-[#22222B]" placeholder="Gym Name" />
+            <input id="s-phone" value="${DB.settings.phone}" class="w-full px-3.5 py-2.5 rounded-xl bg-black border border-[#22222B]" placeholder="Contact Phone" />
+            <button onclick="DB.settings.gym_name=document.getElementById('s-name').value;DB.settings.phone=document.getElementById('s-phone').value;alert('Settings Saved!');renderTab()" class="px-5 py-2.5 rounded-xl bg-[#FF5A1F] font-bold text-xs">Save Settings</button>
+          </div>`;
+      }
+    }
+
+    function drawQR() {
+      const el = document.getElementById('qr-box');
+      if (!el) return;
+      el.innerHTML = '';
+      new QRCode(el, { text: 'https://smartgym.app/checkin?token=' + Math.random().toString(36).slice(2), width: 170, height: 170 });
+    }
+
+    function addMember(e) {
+      e.preventDefault();
+      DB.members.unshift({
+        id: Date.now(),
+        code: 'GYM-' + Math.floor(1000 + Math.random() * 9000),
+        name: document.getElementById('m-name').value,
+        phone: document.getElementById('m-phone').value,
+        pin: '1234', plan: 'Monthly Plan', start: today, expiry: addDays(30),
+        fee: DB.settings.default_fee, payStatus: 'PAID', status: 'active'
+      });
+      renderTab();
+    }
+
+    function mRenew(id) {
+      const m = DB.members.find(x => x.id === id);
+      m.expiry = addDays(30);
+      m.status = 'active';
+      alert('Renewed for 30 days!');
+      renderTab();
+    }
+
+    function addPayment(e) {
+      e.preventDefault();
+      const id = Number(document.getElementById('f-mem').value);
+      const amt = Number(document.getElementById('f-amt').value);
+      const m = DB.members.find(x => x.id === id);
+      m.payStatus = amt >= m.fee ? 'PAID' : 'PARTIAL';
+      DB.payments.unshift({ id: Date.now(), memberName: m.name, amount: amt, method: document.getElementById('f-meth').value, status: m.payStatus, date: today });
+      renderTab();
+    }
+
+    function handleMemberCheckin(e) {
+      e.preventDefault();
+      const phone = document.getElementById('c-phone').value.trim();
+      const pin = document.getElementById('c-pin').value.trim();
+      const msg = document.getElementById('checkin-msg');
+      msg.classList.remove('hidden');
+
+      const m = DB.members.find(x => x.phone === phone && x.pin === pin);
+      if (!m) { msg.className = 'mt-4 p-4 rounded-xl bg-rose-950 text-rose-300 text-xs font-bold'; msg.textContent = 'Invalid Mobile Number or PIN!'; return; }
+      if (m.status !== 'active' || m.expiry < today) { msg.className = 'mt-4 p-4 rounded-xl bg-rose-950 text-rose-300 text-xs font-bold'; msg.textContent = 'Membership Expired or In
